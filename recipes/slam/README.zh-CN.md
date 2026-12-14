@@ -8,6 +8,9 @@
 
 `--stream`: status → /slam/status; odometry → /odometry; transforms → /slam/static_transforms.
 
+`--stream status` 输出 `reloc_instance_id`（缺失时为 `null`）和 `reloc_generation`。
+仅在同一设备、同一非空实例标识下比较代次。代次为 `0` 表示没有进行中的重定位，定位状态见 `loc_status`。
+
 解释里程计前先读状态。位置和姿态同时存在时才输出位姿，否则输出 null。主位姿与 body_in_map、head_in_body 分开输出。单位为米，四元数顺序为 x/y/z/w。原点变化后需先变换到同一参考系；map 名称本身不代表持久地图原点。静态变换周期发布。上述命令不开始建图、不保存或覆盖地图、不重置里程计，也不移动机器人。主动模式切换按所链接的建图指南进行。
 
 ## 构建与离线预览

@@ -73,3 +73,15 @@ C++ 应用按 [C++ SDK 指南](../../packages/aorta/cpp/README.zh-CN.md)准备�
 ARM64 SDK 与 `bazel build --config=arm64` 用于生成设备程序，再通过 SSH 部署这些 ARM64
 可执行文件及 Aorta 动态库。相机 `:main_cpp_decode` 另需 FFmpeg；不要混用工作站与设备架构的依赖。
 进入设备 shell 后再设置会话环境并显式执行；安全条件和完成语义沿用同一份 Recipe。
+
+## VPP 应用开发
+
+直接使用 Aorta SDK 的独立程序可按上面的流程开发。要交付可安装的 `.vbot` 应用包，
+请从 [VBOT VPP Studio](https://github.com/VitaDynamics/vbot-vpp-studio) 选择模板。
+
+- **Device** 通过 `vbot_app_sdk` 调用设备能力，运行 Python 应用。
+- **Agent** 仅提供 Skill，在 `SKILL.md` 中说明设备助手何时、如何使用它。
+- **Device + Agent** 将设备程序与 Skill 一起打包，可通过 MCP 向助手提供工具。
+
+在 `manifest.json` 中声明组件和所需能力，使用本地仿真器测试设备程序，再打包并校验 `.vbot` 文件。
+完整开发指南、兼容矩阵和示例见 VBOT VPP Studio 仓库。

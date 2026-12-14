@@ -19,3 +19,18 @@ cc_binary(
     copts = ["-std=c++17", "-Wall", "-Wextra"],
     tags = ["manual"],
 )
+
+py_binary(
+    name = "fields",
+    srcs = ["fields.py"],
+    python_version = "PY3",
+    tags = ["manual"],
+)
+
+cc_binary(
+    name = "fields_cpp",
+    srcs = ["fields.cc"],
+    deps = ["@aorta_release//:sdk"],
+    copts = ["-std=c++17", "-Wall", "-Wextra"],
+    tags = ["manual"],
+)

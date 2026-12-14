@@ -30,6 +30,13 @@ table SlamStatus {
   cpu_usage: float = 0.0 (id: 18);
   mem_usage: float = 0.0 (id: 19);
   gps_align_status: ubyte = 0 (id: 20);
+  // Relocalization generation within reloc_instance_id. Unique only inside
+  // that instance; association key is (device, reloc_instance_id,
+  // reloc_generation). Zero means no active reloc session.
+  reloc_generation: ulong = 0 (id: 21);
+  // Opaque SLAM localization-instance epoch. Changes when the SLAM process
+  // restarts or the Localizer is rebuilt; analogous to NavigationState.instance_id.
+  reloc_instance_id: string (id: 22);
 }
 
 root_type SlamStatus;

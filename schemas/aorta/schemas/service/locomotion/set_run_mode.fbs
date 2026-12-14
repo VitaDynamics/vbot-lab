@@ -17,6 +17,7 @@
 //     `error_code`, following `service/function/set_follow_speed.fbs`.
 
 include "schemas/system/aorta_base.fbs";
+include "schemas/shared/motion_common/velocity_lease_identity.fbs";
 include "schemas/shared/service_common/status.fbs";
 
 namespace aorta.services.locomotion;
@@ -45,6 +46,11 @@ table SetRunModeRequest {
   req_id: string (id: 3);  // RCP task-report idempotency key
   pre_check: bool = false (id: 4);  // reserved; mirrors srv field, currently unread by the handler
   traction_user_param: TractionUserParam (id: 5);  // absent == no override
+  // Optional body command ownership. The receiver requires this exact live
+  // HOLDING lease/epoch at dispatch; unrelated ordinary body actions reject.
+  // Safety stop/laydown without a token revokes the lease before dispatch.
+  motion_lease: VelocityLeaseIdentity (id: 6);
+  lease_epoch: ulong (id: 7);
 }
 
 table SetRunModeResponse {

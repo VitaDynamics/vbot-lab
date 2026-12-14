@@ -46,6 +46,23 @@ Follow [binary deployment](../../packages/aorta/cpp/README.md#run-on-the-robot) 
 
 The robot does not need Bazel, a compiler, or a repository checkout. C++ uses the same routes, operation permissions and completion conditions as Python; read-only subscriptions never publish commands.
 
+## Offline service fields
+
+To inspect native Aorta fields without sending commands, activate the [Python SDK environment](../../packages/aorta/python/README.md)
+and configure the [C++ SDK and Schema](../../packages/aorta/cpp/README.md) for the development container's architecture.
+Run these targets from the checkout root in that container.
+
+```bash
+bazel run //recipes/service-call:fields
+bazel run //recipes/service-call:fields_cpp
+```
+
+[Python](fields.py) and [C++](fields.cc) encode and decode the same in-memory samples.
+They print [resource release flags and action context](../../docs/interfaces/locomotion.md),
+[fill-light ownership and brightness](../../docs/interfaces/system-peripherals.md#fill-light), and
+the run-mode lease identity. All replies, epochs and lease values are synthetic.
+These targets never open a session or accept `--execute`. Use the `main` targets above for a live status query.
+
 ## Completion, failures and exit
 
 Output is JSON Lines. Exit 0 means the example finished (including an offline preview), 1 runtime failure/timeout, 2 invalid arguments, and 130 interruption. Check the execute flag and output semantics; a preview is not live success. Waits are bounded; receive-queue overflow is an error rather than silently claiming complete data. Subscribers, clients and Node are closed on exit.

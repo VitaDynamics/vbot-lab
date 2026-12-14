@@ -1,0 +1,9 @@
+namespace aorta.services.locomotion;
+
+// runtime is a nonzero random process identity; generation never decreases.
+// revision fences ACQUIRE; token identifies one admitted lease. Not secrets.
+struct VelocityLeaseIdentity {
+  runtime: ulong;
+  generation: ulong;
+}
+

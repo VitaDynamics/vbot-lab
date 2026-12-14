@@ -22,6 +22,7 @@ enum ControlSource: ubyte {
   FSM = 2,
   BASE_ACTION = 3,
   ODOM_QR = 4,
+  AUTO_RECHARGE = 5,
 }
 
 table ControlFollowingRequest {
@@ -38,6 +39,7 @@ table ControlFollowingRequest {
   max_xvel: float (id: 10);             // NAV_TO_POINT max forward velocity override (<=0 = default)
   prompt: string (id: 11);              // SYNC/ASYNC_SEMANTIC_NAV/CIVIC_NAV instruction
   source: ControlSource = UNKNOWN (id: 12);
+  resources_only: bool = false (id: 14);  // Read-only motion/lamp release query.
   waypoints: string (id: 13);           // CIVIC_NAV path hint: "x1,y1,...,x40,y40" in base_link
 }
 
@@ -46,6 +48,7 @@ table ControlFollowingResponse {
   status: aorta.services.common.ServiceStatus (id: 1);
   message: string (id: 2);
   error_code: int (id: 3);
+  resources_released: bool = false (id: 5);
   warning: string (id: 4);              // concurrent-owner conflict note (request still honored)
 }
 

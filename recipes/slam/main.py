@@ -16,8 +16,11 @@ def pose(position, orientation):
 
 def summarize(stream, m):
     if stream == "status":
+        instance = m.RelocInstanceId()
         return dict(timestamp_ns=m.SensorTimestampNs(), operation_mode=m.OperationMode(),
                     odom_status=m.OdomStatus(), loc_status=m.LocStatus(), map_status=m.MapStatus(),
+                    reloc_generation=m.RelocGeneration(),
+                    reloc_instance_id=text(instance) if instance is not None else None,
                     current_map_name=text(m.CurrentMapName()), num_keyframes=m.NumKeyframes())
     if stream == "odometry":
         return dict(timestamp_ns=m.SensorTimestampNs(), frame_id=text(m.FrameId()),

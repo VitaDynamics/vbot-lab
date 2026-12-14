@@ -2,6 +2,53 @@
 
 <p align="center"><a href="CHANGELOG.md">English</a> | 中文</p>
 
+## Rel/V1.7.0
+
+> **升级前请先备份机器人上的用户文件**，包括应用代码、配置、自启动脚本和需要保留的地图。
+
+本版适用于四足机器狗（`foot_quadruped`）EDU 和 DEV，配套机器人应用 **V1.7.0-9**。
+两款设备共用相同的开放接口、SDK 和示例。正式版开发分支为 **`release/V1.7.0`**。
+[接口清单](docs/interfaces/aorta-ros2.zh-CN.md)涵盖 46 个 Aorta topic、35 个 service 和 1 个 action，共有 85 条 ROS 2 映射。
+
+### 从 V1.6.0 升级
+
+- **语音输入**　`/speech/asr_result` 和 `/voice/event` 已下线，配套 Schema 和 Python 消息包已移除这两类消息。
+  使用 `/raw_audio_dump` 读取本体麦克风音频，或用 `/audio/uwb_adpcm_segment` 和 `/uwb/audio_done`
+  接收遥控器音频及输入结束事件。需要文本时，由应用接入语音识别。详见[音频与语音](docs/interfaces/audio.zh-CN.md)。
+- **SDK 与 Schema**　按 [release.json](catalog/release.json) 下载并核对文件校验值。若已缓存同名旧包，
+  请重新下载并解压到空目录。使用配套 Schema 重新生成自定义绑定，在新环境中安装 [Python wheel](packages/aorta/python/README.zh-CN.md)。
+  [C++ SDK](packages/aorta/cpp/README.zh-CN.md) 的 ABI 从 13 升至 14，需重新编译应用，随程序部署 `libaorta_core.so.14`。
+
+### 运动、导航与地图
+
+- [运控](docs/interfaces/locomotion.zh-CN.md)支持通过 `CONTEXT_PROBE` 探测动作服务，使用 `request_context` 和 `server_epoch`
+  关联执行请求并定向取消。`LowlevelAction` 支持 `DIAGONAL_BODY_SHIFT`，并与 `SetRunMode` 共用可选的 `motion_lease` 和 `lease_epoch`。
+  运行时控制支持限时覆盖指令平滑参数。
+- [RCP 编排](docs/interfaces/rcp-commands.zh-CN.md)支持通过 `VlnCommand.max_xvel` 和 `VlnSessionCommand.max_xvel`
+  设置单次 `NAV_TO_POINT` 的前向速度上限（米／秒）。省略或填零沿用默认上限。头部角度控制可用 `duration_ms` 指定时间预算。
+- 跟随服务支持 `AUTO_RECHARGE` 来源。通过 `resources_only` 查询 `resources_released` 可确认跟随和导航是否已释放运动控制权。
+  补光灯请求独立管理。
+- [建图与定位](docs/guides/mapping-localization.zh-CN.md)提供内置流程、自定义导航和仅使用里程计三种接入方式。
+  `/slam/map_asset/{list,get_metadata,set_active_map,remove,move}` 支持查询和管理地图。
+  使用 `reloc_instance_id` 与 `reloc_generation` 关联同一设备的重定位会话。
+
+### 显示、外设与语音策略
+
+- [显示服务](docs/interfaces/system-peripherals.zh-CN.md#注册图片序列)支持注册、查询、播放和删除自定义 JPEG 序列。
+  用 Aorta `/display_node/play_emotion` 或 ROS 2 `/display_node/play_emotion_native` 按名称播放已注册的序列，也可直接发送内联 JPEG 帧。
+- [补光灯](docs/interfaces/system-peripherals.zh-CN.md#补光灯)服务 `/light_node/fill_light` 支持用 `owner`、`sequence` 和 `ttl_ms` 管理限时请求，
+  通过 `effective_brightness` 读取生效亮度。`/system/power_saving/set_policy` 可分别配置充电和趴下时的自动休眠策略。
+- 原生 Aorta `/speech_control` 支持通过请求类型 19 设置麦克风静音超时，范围为 1–3600 整数秒。
+
+### 应用开发与示例
+
+- [设备 Agent](docs/interfaces/agent/mcp-config.zh-CN.md)支持注册、查询、编辑、启停和删除自定义 HTTP MCP 连接，以及刷新工具发现结果。
+  要交付可安装的 `.vbot` 应用包，请从 [VPP 应用开发](docs/development/README.zh-CN.md#vpp-应用开发)进入 VBOT VPP Studio。
+- [C++ 相机示例](recipes/camera/README.zh-CN.md)支持在 S100 上将 H.265 硬件解码为 NV12。
+- Python 与 C++ [电池示例](recipes/sensors/README.zh-CN.md)输出智能充电字段和 `charge_session_id`，
+  [SLAM 示例](recipes/slam/README.zh-CN.md)输出重定位标识。[站起示例](recipes/locomotion/README.zh-CN.md)等待匹配的终态报告后再检查姿态。
+  [离线服务示例](recipes/service-call/README.zh-CN.md#离线服务字段)演示跟随、补光和运控字段的编解码，不发送控制请求。
+
 ## Rel/V1.6.0 — 2026-11-02
 
 V1.6.0 最终正式版汇总 VBOT Lab 自建仓以来提供的能力。

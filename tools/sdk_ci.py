@@ -253,7 +253,8 @@ def check(config, assets, work, *, download=False, bazel_prepare_timeout=180):
     bazel = ["bazel", "--batch", "--ignore_all_rc_files", "--output_user_root=" + str(work / "bazel")]
     options = ["--enable_bzlmod", "--noenable_workspace", "--lockfile_mode=error"]
     targets = [f"//recipes/{name}:main_cpp" for name in recipe_names()]
-    execute([*bazel, "build", *options, "//recipes/...", *targets,
+    targets.append("//recipes/service-call:fields_cpp")
+    execute([*bazel, "build", *options, "//recipes/...", "//recipes/service-call:fields", *targets,
              "//blueprints/health-monitor:main", "//blueprints/health-monitor:main_cpp"], env=environment)
     execute([*bazel, "test", *options, "--test_output=errors",
              "--test_env=PATH=" + environment["PATH"], "--test_env=PYTHONNOUSERSITE=1", "--test_env=PYTHONPATH=",
@@ -261,6 +262,11 @@ def check(config, assets, work, *, download=False, bazel_prepare_timeout=180):
              "//tests:recipe_sdk_test", "//tests:recipe_cpp_test", "//tests:recipe_cpp_sdk_test",
              "//blueprints/health-monitor:model_test", "//blueprints/health-monitor:model_cpp_test",
              "//blueprints/health-monitor:sdk_cpp_test", "//tests:health_monitor_cpp_test"], env=environment)
+    fields = ROOT / "bazel-bin/recipes/service-call"
+    outputs = [subprocess.check_output([fields / name], cwd=ROOT, env=environment, timeout=20)
+               for name in ("fields", "fields_cpp")]
+    if not outputs[0] or outputs[0] != outputs[1]:
+        raise ValueError("Python and C++ service field examples disagree")
     arm64_artifacts = []
     arm64_compilation_modes = {}
     arm_environment = None
@@ -283,6 +289,7 @@ def check(config, assets, work, *, download=False, bazel_prepare_timeout=180):
         output = subprocess.run([*bazel, "info", *arm_options, "bazel-bin"], cwd=ROOT, env=arm_environment,
                                 check=True, capture_output=True, text=True).stdout.strip()
         binaries = [Path(output) / "recipes" / name / "main_cpp" for name in recipe_names()]
+        binaries.append(Path(output) / "recipes/service-call/fields_cpp")
         binaries.append(Path(output) / "tests/recipe_cpp_sdk_test")
         binaries.extend(Path(output) / "blueprints/health-monitor" / name for name in ("main_cpp", "model_cpp_test", "sdk_cpp_test"))
         arm64_artifacts = inspect_arm64(binaries, arm_sdk)

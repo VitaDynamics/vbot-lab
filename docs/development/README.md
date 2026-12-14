@@ -80,3 +80,16 @@ plus `bazel build --config=arm64` produces device executables. Deploy those ARM6
 runtime over SSH. Camera `:main_cpp_decode` additionally needs FFmpeg. Never mix workstation
 and device native dependencies. Configure the session in the device shell before explicit
 execution; the same Recipe defines safety conditions and completion semantics.
+
+## VPP applications
+
+Follow the workflow above for standalone programs that use the Aorta SDK directly. To deliver an
+installable `.vbot` package, choose a template in [VBOT VPP Studio](https://github.com/VitaDynamics/vbot-vpp-studio).
+
+- **Device** runs Python code on the robot and accesses its capabilities through `vbot_app_sdk`.
+- **Agent** ships a Skill alone. Use `SKILL.md` to tell the robot assistant when and how to use it.
+- **Device + Agent** bundles a device program and a Skill. It can expose tools to the assistant via MCP.
+
+Declare the components and required capabilities in `manifest.json`. Test device code in the local
+simulator, then package and validate the `.vbot` file. See the VBOT VPP Studio repository for the
+developer guide, compatibility matrix and examples.

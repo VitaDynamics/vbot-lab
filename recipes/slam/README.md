@@ -8,6 +8,10 @@
 
 `--stream`: status → /slam/status; odometry → /odometry; transforms → /slam/static_transforms.
 
+`--stream status` prints `reloc_instance_id` (`null` if absent) and `reloc_generation`.
+Only compare generations for the same device and nonempty instance ID. A value of `0` means no active
+relocalization. Use `loc_status` to check localization.
+
 Read status before interpreting odometry. Position and orientation must both exist before the example emits a pose; otherwise it emits null. The primary pose is distinct from body_in_map and head_in_body. Units are meters and x/y/z/w quaternions. Origin changes require a frame conversion; the name map alone does not define a persistent map origin. Static transforms arrive periodically. None of these commands starts mapping, saves or replaces a map, resets odometry, or moves the robot. Use the linked mapping guide for deliberate mode changes.
 
 ## Build and offline preview

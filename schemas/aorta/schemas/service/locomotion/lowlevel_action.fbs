@@ -17,11 +17,13 @@
 //     the srv); `error_detail` preserves the srv's structured JSON detail.
 
 include "schemas/system/aorta_base.fbs";
+include "schemas/shared/motion_common/velocity_lease_identity.fbs";
 include "schemas/shared/service_common/status.fbs";
+include "schemas/shared/motion_common/request_context.fbs";
 
 namespace aorta.services.locomotion;
 
-// Mirrors LowlevelAction.srv mode constants (identical numeric values).
+// Existing LowlevelAction.srv modes retain identical numeric values.
 enum LowlevelActionMode: ubyte {
   PASSIVE = 0,
   FIXED_STAND = 1,
@@ -37,10 +39,14 @@ enum LowlevelActionMode: ubyte {
   DAMPER = 11,
   QUIET_PASSIVE = 12,
   RL_WHEEL = 13,
+  // Finite diagonal foot placement; completion is body_shift.finished.
+  DIAGONAL_BODY_SHIFT = 14,
   RL_ACTION_POLICY1 = 100,
   RL_ACTION_POLICY2 = 101,
   RL_ACTION_POLICY3 = 102,
   RL_ACTION_POLICY4 = 103,
+  // PROBE envelope only. Older servers reject this mode without action effects.
+  CONTEXT_PROBE = 254,
 }
 
 table LowlevelActionRequest {
@@ -51,6 +57,17 @@ table LowlevelActionRequest {
   pre_check: bool = false (id: 4);            // prepare/check phase only
   action_path: string (id: 5);                // action/trajectory path for runtime modes
   action_params_json: string (id: 6);         // JSON object with typed action param overrides
+  // EXECUTE: target_state=1, pre_check=false; request directly, never consume an
+  // unrelated armed action. req_id is caller-opaque, nonempty, <=200 bytes.
+  // CANCEL: target_state=0, pre_check=false; mode selects the native fallback.
+  // Cancel-before-start fences the target ID for the remainder of this epoch.
+  // Reusing a request ID with different semantics is not permitted.
+  request_context: aorta.motion.common.ActionRequestContext (id: 7);
+  // Optional body command ownership. The receiver requires this exact live
+  // HOLDING lease/epoch at dispatch; unrelated ordinary body actions reject.
+  // Safety stop/laydown without a token revokes the lease before dispatch.
+  motion_lease: VelocityLeaseIdentity (id: 8);
+  lease_epoch: ulong (id: 9);
 }
 
 table LowlevelActionResponse {
@@ -59,6 +76,10 @@ table LowlevelActionResponse {
   message: string (id: 2);                    // domain error reason, e.g. "stepping.payload_out_of_range"
   error_code: int (id: 3);                    // 0=SUCCESS; 1001..1006 per LowlevelAction.srv
   error_detail: string (id: 4);               // structured JSON failure detail
+  // Present for request_context operations, including PROBE readiness replies.
+  // Operation ACKs do not establish physical completion. Existing native action
+  // lifecycle/status and TaskReport remain authoritative.
+  server_epoch: string (id: 5);
 }
 
 root_type LowlevelActionRequest;

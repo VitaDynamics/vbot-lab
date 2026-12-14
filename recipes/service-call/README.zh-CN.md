@@ -46,6 +46,23 @@ bazel run //recipes/service-call:main_cpp
 
 设备无需 Bazel、编译器或仓库副本。C++ 使用与 Python 相同的路由、操作许可和完成条件；只读订阅不会发布指令。
 
+## 离线服务字段
+
+要查看原生 Aorta 字段的写入与读取方式，在开发容器中激活 [Python SDK 环境](../../packages/aorta/python/README.zh-CN.md)，
+按容器架构配置 [C++ SDK 和 Schema](../../packages/aorta/cpp/README.zh-CN.md)，在仓库根目录运行以下命令。
+
+```bash
+bazel run //recipes/service-call:fields
+bazel run //recipes/service-call:fields_cpp
+```
+
+[Python](fields.py) 与 [C++](fields.cc) 在内存中编解码相同的样本，依次输出
+[跟随资源释放标志](../../docs/interfaces/locomotion.zh-CN.md#跟随与导航模式服务)、
+[补光灯请求与生效亮度](../../docs/interfaces/system-peripherals.zh-CN.md#补光灯)、
+[动作探测上下文与运行模式租约](../../docs/interfaces/locomotion.zh-CN.md#关联并取消指定动作)。
+响应、epoch 和租约值均为模拟数据。这两个目标不连接设备，也不接受 `--execute`。
+如需查询实际灯光状态，请使用上面的 `main` 程序。
+
 ## 完成、失败与退出
 
 输出为逐行 JSON；退出码 0 表示完成本示例的操作（离线预览也返回 0），1 表示运行失败或超时，2 表示参数不合法，130 表示中断。检查 execute 参数和输出语义，不要把离线预览视为在线成功。所有等待都有上限；订阅队列溢出会报错，不把丢失样本当完整数据。退出时关闭订阅、客户端及 Node。

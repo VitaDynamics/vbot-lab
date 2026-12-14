@@ -4,10 +4,53 @@
 
 For Python/C++ read-only examples, see the [slam Recipe](../../recipes/slam/README.md), including Bazel builds, offline previews, and explicit device reads.
 
-Use the device's Aorta CLI to check odometry, build and save an indoor map, then localize
-in it. This guide covers the current `foot_quadruped` EDU interface set. Confirm the installed
+Use the device's Aorta CLI to check odometry or try the built-in indoor mapping and
+localization reference workflow. This guide covers the current `foot_quadruped` EDU / DEV
+interface set. Confirm the installed
 [software scope](../compatibility.md) and live interfaces before proceeding.
 This CLI workflow does not require Python SDK installation.
+
+Understand these boundaries before use:
+
+- **Reference example:** the current built-in spatial intelligence workflow, including
+  mapping, localization and navigation, is provided as a reference example.
+- **Map compatibility:** suitability depends on sensor configuration and calibration,
+  coordinate conventions, and the map representation required by the algorithms. This
+  version does not provide a unified map model and adaptation contract across different
+  sensor and algorithm combinations.
+- **Self-collected maps:** maps you collect yourself or generate with other tools are
+  likely to need adaptation; otherwise built-in map loading, localization or navigation
+  may fail.
+- **Validation:** maps produced by this workflow also need validation in the intended
+  environment. Displaying or saving a map does not establish its suitability for localization
+  or navigation.
+
+How mapping, localization and navigation fit together:
+
+- **Mapping and localization:** they must use compatible map data; a localization map
+  supports pose estimation.
+- **Independent navigation:** a navigation map can use a different format to describe
+  obstacles, traversability and planning costs, but its coordinate relationship to the
+  localization map must be known and maintained.
+
+Choose the scope you want to reuse:
+
+| Development path | Reuse from the robot | Developer responsibilities |
+| --- | --- | --- |
+| Explore the built-in reference workflow | Mapping, localization and the relevant built-in navigation operations | Validate sensor/map compatibility and each operation's readiness and completion conditions |
+| Keep built-in mapping/localization; develop navigation | The matching mapping/localization workflow, its map assets and pose/status outputs | Navigation-map adaptation and frame alignment, obstacle processing, planning, path following, motion-interface integration and failure recovery |
+| Reuse odometry; develop the rest | Odometry and required sensor outputs | A compatible mapping/localization/navigation solution, including map storage/loading, frame relationships and failure recovery |
+
+Development recommendations:
+
+- **Start from odometry:** for EDU development, consider reusing odometry and building your
+  own solution around it.
+- **Focus on navigation:** if built-in mapping/localization already meets your needs,
+  concentrate on navigation while retaining the robot's low-level motion control.
+
+Independent navigation is an application responsibility boundary; it does not require an
+off-robot computer. The steps below describe the built-in SLAM workflow; application
+integration is covered in step 8, and the scope of map asset management in step 9.
 
 ## 1. Connect and prepare
 
@@ -26,12 +69,12 @@ This CLI workflow does not require Python SDK installation.
 
 ## 2. Check the required interfaces
 
-The following native interfaces are included in the EDU interface set. Discovery alone
+The following native interfaces are included in the EDU / DEV interface set. Discovery alone
 does not prove that a producer is running or that the data is usable.
 
 | Data / operation | Aorta CLI route | Primitive and message type | Use |
 | --- | --- | --- | --- |
-| SLAM state | `/slam/status` | pub/sub; `aorta.topic.slam.SlamStatus` | Mode, odometry/localization/map state, selected map, keyframe count |
+| SLAM state | `/slam/status` | pub/sub; `aorta.topic.slam.SlamStatus` | Mode, odometry/localization/map state, selected map, keyframe count; relocalization identity `(reloc_instance_id, reloc_generation)`, where generation 0 means no active relocalization |
 | Odometry and dynamic poses | `/odometry` | pub/sub; `aorta.topic.navigation.Odometry` | Pose, velocity, covariance, timestamps, and composite body/head poses |
 | Map preview | `/slam/grid_map/compressed` | pub/sub; `foxglove.CompressedImage` | Compressed grid image for a mapping UI |
 | Static coordinate transforms | `/slam/static_transforms` | pub/sub; `aorta.topic.slam.TransformArray` | Frame relationships and sensor extrinsics |
@@ -97,6 +140,14 @@ timeout 15s aorta topic echo /odometry --count 3
 
 Proceed when `operation_mode=1`, `odom_status=2`, and odometry timestamps keep advancing.
 A single unchanged pose is normal while stationary; stale timestamps are not.
+
+If you only reuse odometry:
+
+- **Integration path:** follow the data conventions in step 8 for your own
+  mapping/localization/navigation solution; steps 5–7 are optional reference operations.
+- **Data limitations:** odometry remains dependent on sensor health and can accumulate
+  drift or change its initialization reference. Your application must handle localization
+  correction and recovery; odometry tracking alone does not establish a pose in a persistent map.
 
 ## 5. Build a map
 
@@ -174,6 +225,12 @@ navigation merely because the mode-switch request was accepted.
   timestamps; choose explicit freshness and completion deadlines for the application.
   A missing, stale, failed, or unknown state must not enable navigation. Record the request,
   reply, and subsequent state changes; `context` is diagnostic text, not a stable enum.
+- Group native [SLAM status](../../schemas/aorta/schemas/topic/slam/slam_status.fbs) samples by
+  `(device, reloc_instance_id, reloc_generation)`. The instance changes when SLAM restarts or the localizer
+  is rebuilt. Compare generations (uint64) only within one instance. A missing or empty instance ID prevents
+  correlation. Generation `0` means no active relocalization. Check `operation_mode` and `loc_status` for the result.
+  The [status example](../../recipes/slam/README.md) prints both identifiers. ROS 2 omits them.
+
 - Odometry carries `frame_id` / `child_frame_id`. Its primary pose is not automatically the
   body pose. Use the paired `body_position_in_map` and `body_orientation_in_map` fields for
   the reported body pose, and `head_position_in_body` with `head_orientation_in_body` for
@@ -196,7 +253,87 @@ navigation merely because the mode-switch request was accepted.
   displaying it. A thumbnail is not proof that saving or localization has completed.
 - Maintain map display names, rooms, areas, and named destinations in the application as
   needed. Store a map name as an identifier, not a device filesystem path. This workflow
-  selects known maps; it does not introduce a map-list or map-upload API.
+  selects known maps; use the map-asset services below to discover saved maps.
+
+When retaining built-in mapping/localization and implementing your own navigation:
+
+1. **Check localization and frames:** verify the localization-ready conditions in steps 6–7,
+   then interpret pose and status samples using the conventions above. Keep the selected localization map and the
+   navigation map aligned; map switches, relocalization or origin changes require checking
+   that relationship again before using stored goals.
+2. **Prepare the navigation environment:** build or adapt the representation your planner
+   needs using suitable map data and the required [sensor streams](../interfaces/sensors.md). The grid preview is a
+   display image, not a documented occupancy/cost-map contract for an external planner.
+   Define traversability, obstacle updates, robot footprint and planning margins for your
+   navigation solution, and maintain any derived navigation maps separately as needed.
+3. **Integrate planning and motion control:** implement planning, obstacle avoidance, path
+   following, arrival/cancellation and failure handling. Integrate velocity output through the documented
+   [motion control inputs](../interfaces/locomotion.md#joystick-and-velocity), preserving
+   their mode, ownership, limit and stopping requirements. Stop navigation motion when
+   required pose or sensor data becomes invalid or stale; validate recovery before resuming.
+
+Responsibilities for the two custom development paths:
+
+- **Keep built-in mapping/localization:** retain those algorithms and low-level motion
+  control while maintaining your navigation application and its data adapters.
+- **Reuse only odometry:** navigation readiness must come from your own localization
+  solution and its relationship to your maps; the built-in localization checks do not
+  validate that solution.
+
+## 9. Manage saved map assets
+
+Map Asset Manager manages the map assets used by the built-in reference workflow:
+
+- **Keep built-in mapping/localization; develop navigation:** these services can still
+  manage the original localization maps. You manage any separate navigation-map formats
+  and storage. Changing a navigation map's storage path alone does not change how the
+  original localization map is managed.
+- **Replace mapping/localization and manage your own maps:** your solution does not need
+  these services.
+- **Verify asset usability:** listing or selecting an asset does not adapt its contents to
+  a localization or navigation algorithm. Use compatible maps and verify the consuming
+  workflow's state.
+
+These **services** manage saved assets, not the live mapping/localization mode. They
+use the same names in Aorta and ROS 2. Native requests include the SDK `aorta_header`;
+the table lists business fields, not a serialized envelope.
+
+| Service | Request fields | Response / use |
+| --- | --- | --- |
+| `/slam/map_asset/list` | `scope=LOCAL` (1), `include_artifacts` (default true) | `ListMapsResponse`: `status`, `maps`, `message`; discover names before selecting one |
+| `/slam/map_asset/get_metadata` | `map_name`, optional `version_id`, `scope=LOCAL` | `GetMapMetadataResponse`: `status`, `metadata`, `message`; inspect one returned name/version |
+| `/slam/map_asset/set_active_map` | `map_name`, optional `version_id` | `SetActiveMapResponse`: `status`, `message`, selected `map_name` / `version_id`, `map_id`, `frame_id`, `revision` |
+| `/slam/map_asset/remove` | `map_name`, optional `version_id`, `scope=LOCAL`, `remove_artifacts` (default true) | `RemoveMapResponse`: `status`, `message`; destructive removal of stored data |
+| `/slam/map_asset/move` | `from_map_name`, `to_map_name`, `scope=LOCAL`, `overwrite_policy=REJECT` (1) | `MoveMapResponse`: `status`, `metadata`, `message`; rename/move a stored map |
+
+Read and select definitions are in
+[map_asset_service.fbs](../../schemas/aorta/schemas/service/slam/map_asset_service.fbs);
+remove/move definitions are in
+[map_asset_admin_service.fbs](../../schemas/aorta/schemas/service/slam/map_asset_admin_service.fbs).
+ROS uses `aorta_msgs/srv/ListMaps`, `GetMapMetadata`, `SetActiveMap`, `RemoveMap` and
+`MoveMap`, respectively. Both native and ROS replies use `status`
+(`ServiceStatus.SUCCESS=0`), not a ROS boolean `success` field.
+
+`MapAssetMetadata` describes `map_name`, `version_id`, `has_global_map`, `size_bytes`,
+`checksum`, creation/update/upload times in Unix milliseconds and `tags`.
+`local_map_dir` and `artifact_paths` are descriptive server-side locations, not permission
+to read arbitrary files or names to submit in place of `map_name`.
+Use LOCAL for device assets; the presence of REMOTE/BOTH enum values alone does not
+establish cloud storage availability. For a first read, list without expanding artifacts:
+
+```bash
+timeout 15s aorta service call /slam/map_asset/list '{"scope":"LOCAL","include_artifacts":false}' --timeout 5
+```
+
+Use an actual returned name for a metadata query. Check `status` before using `maps`
+or `metadata`; empty results and failed queries are different outcomes.
+`set_active_map` changes the active/default selection; it is not proof of localization
+or permission to move. Recheck SLAM status and use the mode flow above when appropriate.
+Before remove/move, back up the map, confirm no task uses it and confirm the exact name.
+Keep `overwrite_policy=REJECT`; REPLACE=2 can destroy existing target data and
+KEEP_EXISTING=3 must not be interpreted as successful replacement. Do not use mutations
+as discovery probes or automatically retry an unknown outcome.
+These services do not constitute a map-upload/download workflow.
 
 ## Stop and recover
 

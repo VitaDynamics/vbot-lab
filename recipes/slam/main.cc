@@ -13,12 +13,15 @@ int main(int argc, char **argv) {
       "status", [](const std::string &stream, const auto &bytes) {
         if (stream == "status") {
           const auto *m = Decode<aorta::topic::slam::SlamStatus>(bytes);
+          const auto *instance = m->reloc_instance_id();
           return Object(
               {{"timestamp_ns", std::to_string(m->sensor_timestamp_ns())},
                {"operation_mode", N(m->operation_mode())},
                {"odom_status", N(m->odom_status())},
                {"loc_status", N(m->loc_status())},
                {"map_status", N(m->map_status())},
+               {"reloc_generation", std::to_string(m->reloc_generation())},
+               {"reloc_instance_id", instance ? Json(Text(instance)) : "null"},
                {"current_map_name", Json(Text(m->current_map_name()))},
                {"num_keyframes", N(m->num_keyframes())}});
         }

@@ -2,6 +2,60 @@
 
 <p align="center">English | <a href="CHANGELOG.zh-CN.md">中文</a></p>
 
+## Rel/V1.7.0
+
+> **Back up user files on the robot before upgrading**, including application code, configuration, startup scripts and any maps you want to keep.
+
+This release supports robot application **V1.7.0-9** on `foot_quadruped` EDU and DEV robots.
+Both use the same public interfaces, SDK and examples. The development branch for this release is **`release/V1.7.0`**.
+The [interface reference](docs/interfaces/aorta-ros2.md) covers 46 Aorta topics, 35 services, one action and 85 ROS 2 mappings.
+
+### Upgrading from V1.6.0
+
+- **Speech input** — `/speech/asr_result` and `/voice/event` have been retired. The Schema pack and Python bindings no longer include these messages.
+  Use `/raw_audio_dump` for the onboard microphone or `/audio/uwb_adpcm_segment` and `/uwb/audio_done` for remote audio and end-of-input events.
+  Applications that need transcripts must provide speech recognition. See [Audio and speech](docs/interfaces/audio.md).
+- **SDK and Schema** — Download the files listed in [release.json](catalog/release.json) and verify their checksums.
+  If you cached earlier files with the same names, download fresh copies and extract them into an empty directory.
+  Regenerate custom bindings from the matching Schema pack and install the [Python wheels](packages/aorta/python/README.md) in a clean environment.
+  The [C++ SDK](packages/aorta/cpp/README.md) ABI changes from 13 to 14. Rebuild your application and deploy `libaorta_core.so.14` alongside it.
+
+### Motion, navigation and maps
+
+- [Motion control](docs/interfaces/locomotion.md) supports `CONTEXT_PROBE` to check the action service.
+  Use `request_context` and `server_epoch` to correlate execution requests and cancel a specific action.
+  `LowlevelAction` supports `DIAGONAL_BODY_SHIFT` and shares the optional `motion_lease` and `lease_epoch` fields with `SetRunMode`.
+  Runtime control supports temporary command-smoothing overrides.
+- [RCP commands](docs/interfaces/rcp-commands.md) accept `VlnCommand.max_xvel` and `VlnSessionCommand.max_xvel`
+  to cap forward speed in m/s for one `NAV_TO_POINT` request. Omit the field or set it to zero to keep the default cap.
+  Head angle control accepts a time budget in `duration_ms`.
+- The following service recognizes the `AUTO_RECHARGE` source. Query with `resources_only` and read `resources_released`
+  to check whether following and navigation have released motion control. Fill-light requests have independent lifetimes.
+- [Mapping and localization](docs/guides/mapping-localization.md) covers the built-in workflow, custom navigation and odometry-only use.
+  Manage saved maps with `/slam/map_asset/{list,get_metadata,set_active_map,remove,move}`.
+  Correlate relocalization sessions on one robot by `reloc_instance_id` and `reloc_generation`.
+
+### Display, peripherals and speech settings
+
+- [Display services](docs/interfaces/system-peripherals.md#registered-image-sequences) support registering, querying, playing and deleting custom JPEG sequences.
+  Play a registered sequence by name through Aorta `/display_node/play_emotion` or ROS 2 `/display_node/play_emotion_native`.
+  Applications can also send inline JPEG frames.
+- The [fill-light service](docs/interfaces/system-peripherals.md#fill-light) `/light_node/fill_light` accepts `owner`, `sequence` and `ttl_ms`
+  for timed requests and reports `effective_brightness`. Use `/system/power_saving/set_policy` to configure automatic sleep
+  while charging or lying down independently.
+- Native Aorta `/speech_control` request type 19 sets the microphone silence timeout in whole seconds from 1 to 3600.
+
+### Application development and examples
+
+- The [device Agent](docs/interfaces/agent/mcp-config.md) supports registering, listing, inspecting, editing, enabling, disabling
+  and deleting custom HTTP MCP connections, plus refreshing tool discovery.
+  To build an installable `.vbot` package, follow [VPP applications](docs/development/README.md#vpp-applications) to VBOT VPP Studio.
+- The [C++ camera example](recipes/camera/README.md) uses the S100 hardware decoder to convert H.265 to NV12.
+- The Python and C++ [battery examples](recipes/sensors/README.md) report smart charging fields and `charge_session_id`.
+  The [SLAM examples](recipes/slam/README.md) report relocalization identifiers. The [stand-up examples](recipes/locomotion/README.md)
+  wait for a matching terminal report before checking posture. The [offline service examples](recipes/service-call/README.md#offline-service-fields)
+  encode and decode following, fill-light and motion fields without sending control requests.
+
 ## Rel/V1.6.0 — 2026-11-02
 
 The final V1.6.0 release brings together the capabilities added since VBOT Lab was created.

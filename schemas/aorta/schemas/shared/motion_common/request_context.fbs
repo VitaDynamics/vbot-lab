@@ -1,0 +1,30 @@
+// Shared request identity and cancellation contract for motion services.
+namespace aorta.motion.common;
+
+// Optional request correlation, independent of caller/product. Omission keeps
+// the existing prepare/commit and global-cancel behavior unchanged.
+enum ActionRequestOperation: ubyte {
+  UNKNOWN = 0,
+  PROBE = 1,
+  EXECUTE = 2,
+  CANCEL = 3,
+}
+
+table ActionRequestContext {
+  operation: ActionRequestOperation = UNKNOWN (id: 0);
+  // PROBE uses target_state=1 and mode=CONTEXT_PROBE so an older server rejects
+  // rather than interpreting an unknown context as a legacy global cancel.
+  // PROBE returns an opaque service-lifetime epoch; EXECUTE/CANCEL must echo it.
+  // A stale epoch rejects without changing the current action.
+  server_epoch: string (id: 1);
+  // CANCEL only: exact request ID to cancel, independent of the cancel RPC ID.
+  target_req_id: string (id: 2);
+}
+
+// REQUIRED preserves the native final-position acceptance check. DIAGNOSTIC_ONLY
+// retains final-position diagnostics; odometry, obstacle, timeout and stop
+// checks still apply. The caller explicitly selects this policy.
+enum PositionAccuracyPolicy: ubyte {
+  REQUIRED = 0,
+  DIAGNOSTIC_ONLY = 1,
+}
